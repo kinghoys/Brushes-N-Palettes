@@ -1,95 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { FiFilter, FiX, FiChevronDown, FiGrid, FiList } from 'react-icons/fi';
-
-// Mock data for gallery items (in a real app, this would come from an API or CMS)
-const galleryItems = [
-  {
-    id: 1,
-    title: 'Ocean Dreams',
-    category: 'Abstract',
-    medium: 'Oil on Canvas',
-    dimensions: '36" x 48"',
-    price: 1200,
-    image: '/images/collections/collection-1.png',
-    available: true,
-  },
-  {
-    id: 2,
-    title: 'Mountain Sunset',
-    category: 'Landscape',
-    medium: 'Acrylic on Canvas',
-    dimensions: '24" x 36"',
-    price: 850,
-    image: '/images/collections/collection-2.png',
-    available: true,
-  },
-  {
-    id: 3,
-    title: 'City Lights',
-    category: 'Urban',
-    medium: 'Mixed Media',
-    dimensions: '30" x 40"',
-    price: 1100,
-    image: '/images/collections/collection-3.png',
-    available: false,
-  },
-  {
-    id: 4,
-    title: 'Tranquil Forest',
-    category: 'Landscape',
-    medium: 'Oil on Canvas',
-    dimensions: '24" x 30"',
-    price: 950,
-    image: '/images/collections/collection-4.png',
-    available: true,
-  },
-  {
-    id: 5,
-    title: 'Abstract Emotions',
-    category: 'Abstract',
-    medium: 'Acrylic on Canvas',
-    dimensions: '36" x 36"',
-    price: 1300,
-    image: '/images/collections/collection-5.png',
-    available: true,
-  },
-  {
-    id: 6,
-    title: 'Desert Bloom',
-    category: 'Landscape',
-    medium: 'Oil on Canvas',
-    dimensions: '24" x 36"',
-    price: 900,
-    image: '/images/collections/collection-6.png',
-    available: true,
-  },
-  {
-    id: 7,
-    title: 'Abstract Composition IV',
-    category: 'Abstract',
-    medium: 'Mixed Media',
-    dimensions: '30" x 30"',
-    price: 1050,
-    image: '/images/collections/collection-7.png',
-    available: true,
-  },
-  {
-    id: 8,
-    title: 'Summer Reflections',
-    category: 'Landscape',
-    medium: 'Oil on Canvas',
-    dimensions: '40" x 60"',
-    price: 1800,
-    image: '/images/collections/collection-8.png',
-    available: true,
-  },
-];
+import { artworkService, Artwork } from '@/src/supabase/services/artworkService';
 
 export default function GalleryPage() {
+  const [artworks, setArtworks] = useState<Artwork[]>([]);
+  const [loading, setLoading] = useState(true);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [filters, setFilters] = useState({
@@ -98,6 +17,33 @@ export default function GalleryPage() {
     priceRange: { min: 0, max: 2000 },
     availability: 'all', // 'all', 'available', 'sold'
   });
+
+  useEffect(() => {
+    const fetchArtworks = async () => {
+      try {
+        const { artworks: fetchedArtworks } = await artworkService.getArtworks(0);
+        setArtworks(fetchedArtworks);
+      } catch (err) {
+        console.error('Error fetching artworks:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchArtworks();
+  }, []);
+
+  const galleryItems = artworks.map(item => ({
+    id: item.id,
+    title: item.title,
+    category: item.category[0] || 'Uncategorized',
+    medium: item.medium || 'Oil on Canvas',
+    dimensions: item.dimensions 
+      ? `${item.dimensions.width}" x ${item.dimensions.height}"` 
+      : 'Custom Size',
+    price: item.price,
+    image: item.image_urls[0] || '/images/collections/placeholder.png',
+    available: item.status === 'available',
+  }));
 
   // Get unique categories and mediums for filters
   const categories = new Set<string>();
@@ -188,6 +134,17 @@ export default function GalleryPage() {
   const toggleFilter = () => {
     setIsFilterOpen(!isFilterOpen);
   };
+
+  if (loading) {
+    return (
+      <div className="pt-28 min-h-screen flex items-center justify-center bg-secondary">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent mx-auto mb-4" />
+          <p className="font-serif text-lg text-primary animate-pulse">Loading original artwork...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="pt-20 min-h-screen">

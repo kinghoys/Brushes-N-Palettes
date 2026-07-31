@@ -2,111 +2,83 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import { FiArrowLeft, FiShoppingCart, FiEye, FiHeart, FiShare2, FiCheck } from 'react-icons/fi';
-
-// Mock data for artwork details (in a real app, this would come from an API or CMS)
-// Adding an index signature to fix TypeScript errors
-const artworkData: { [key: string]: any } = {
-  '1': {
-    id: 1,
-    title: 'Ocean Dreams',
-    category: 'Abstract',
-    medium: 'Oil on Canvas',
-    dimensions: '36" x 48"',
-    price: 1200,
-    images: ['/images/placeholder-1.jpg', '/images/placeholder-1-detail.jpg', '/images/placeholder-1-room.jpg'],
-    description: 'Ocean Dreams captures the serene yet powerful essence of the sea. Layers of deep blues and turquoise blend with soft whites to evoke the feeling of waves crashing against the shore. This piece brings a sense of calm and contemplation to any space.',
-    yearCreated: 2023,
-    available: true,
-    details: [
-      'Original oil painting on gallery-wrapped canvas',
-      'Sides are painted (no framing required)',
-      'Signed on the front and back',
-      'Includes certificate of authenticity',
-      'Ready to hang with wire backing'
-    ],
-    relatedArtworks: [2, 4, 7]
-  },
-  '2': {
-    id: 2,
-    title: 'Mountain Sunset',
-    category: 'Landscape',
-    medium: 'Acrylic on Canvas',
-    dimensions: '24" x 36"',
-    price: 850,
-    images: ['/images/placeholder-2.jpg', '/images/placeholder-2-detail.jpg', '/images/placeholder-2-room.jpg'],
-    description: "Mountain Sunset captures the magical moment when the day's last light bathes the peaks in golden hues. The rich palette of oranges, purples, and blues creates a dramatic scene that evokes the peace and majesty of nature.",
-    yearCreated: 2022,
-    available: true,
-    details: [
-      'Original acrylic painting on gallery-wrapped canvas',
-      'Sides are painted (no framing required)',
-      'Signed on the front and back',
-      'Includes certificate of authenticity',
-      'Ready to hang with wire backing'
-    ],
-    relatedArtworks: [4, 6, 8]
-  },
-  '3': {
-    id: 3,
-    title: 'City Lights',
-    category: 'Urban',
-    medium: 'Mixed Media',
-    dimensions: '30" x 40"',
-    price: 1100,
-    images: ['/images/placeholder-3.jpg', '/images/placeholder-3-detail.jpg', '/images/placeholder-3-room.jpg'],
-    description: 'City Lights is an abstract interpretation of an urban landscape at night. The interplay of bright lights against the dark background creates a sense of energy and movement, reflecting the vibrant pulse of city life.',
-    yearCreated: 2023,
-    available: false,
-    details: [
-      'Original mixed media painting on gallery-wrapped canvas',
-      'Incorporates acrylic paint, metallic leaf, and oil pastel',
-      'Sides are painted (no framing required)',
-      'Signed on the front and back',
-      'Includes certificate of authenticity'
-    ],
-    relatedArtworks: [5, 7, 8]
-  },
-  '4': {
-    id: 4,
-    title: 'Tranquil Forest',
-    category: 'Landscape',
-    medium: 'Oil on Canvas',
-    dimensions: '24" x 30"',
-    price: 950,
-    images: ['/images/placeholder-4.jpg', '/images/placeholder-4-detail.jpg', '/images/placeholder-4-room.jpg'],
-    description: 'Tranquil Forest invites viewers into a peaceful woodland scene dappled with sunlight. The detailed brushwork captures the texture of bark, leaves, and undergrowth, while the composition leads the eye along a winding path through the trees.',
-    yearCreated: 2023,
-    available: true,
-    details: [
-      'Original oil painting on gallery-wrapped canvas',
-      'Sides are painted (no framing required)',
-      'Signed on the front and back',
-      'Includes certificate of authenticity',
-      'Ready to hang with wire backing'
-    ],
-    relatedArtworks: [2, 6, 8]
-  }
-};
+import { artworkService } from '@/src/supabase/services/artworkService';
 
 export default function ArtworkDetailPage() {
   const params = useParams();
   const id = params.id as string;
   const [artwork, setArtwork] = useState<any>(null);
+  const [relatedArtworks, setRelatedArtworks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeImage, setActiveImage] = useState(0);
   const [addedToCart, setAddedToCart] = useState(false);
   const [visualizeOpen, setVisualizeOpen] = useState(false);
   
   useEffect(() => {
-    // In a real app, this would be an API call to fetch artwork by ID
-    if (id && artworkData[id]) {
-      setArtwork(artworkData[id]);
-      setLoading(false);
-    } else {
-      // Handle artwork not found
-      setLoading(false);
+    const fetchArtwork = async () => {
+      try {
+        const data = await artworkService.getArtwork(id);
+        if (data) {
+          const mapped = {
+            id: data.id,
+            title: data.title,
+            category: data.category[0] || 'Uncategorized',
+            medium: data.medium || 'Oil on Canvas',
+            dimensions: data.dimensions 
+              ? `${data.dimensions.width}" x ${data.dimensions.height}"` 
+              : 'Custom Size',
+            price: data.price,
+            images: data.image_urls && data.image_urls.length > 0 
+              ? data.image_urls 
+              : ['/images/collections/placeholder.png'],
+            description: data.description || 'A beautiful painting created by Brushes and Palettes.',
+            yearCreated: data.created_at ? new Date(data.created_at).getFullYear() : 2026,
+            available: data.status === 'available',
+            details: [
+              `Original ${data.medium || 'painting'} on gallery-wrapped canvas`,
+              'Sides are painted (no framing required)',
+              'Signed on the front and back',
+              'Includes certificate of authenticity',
+              'Ready to hang with wire backing'
+            ]
+          };
+          setArtwork(mapped);
+
+          // Fetch related artworks from the same category
+          if (data.category && data.category.length > 0) {
+            const { artworks: related } = await artworkService.getArtworks(0, {
+              category: data.category[0]
+            });
+            const filteredRelated = related
+              .filter(item => item.id !== data.id)
+              .slice(0, 3)
+              .map(relatedItem => ({
+                id: relatedItem.id,
+                title: relatedItem.title,
+                category: relatedItem.category[0] || 'Uncategorized',
+                medium: relatedItem.medium || 'Oil on Canvas',
+                dimensions: relatedItem.dimensions 
+                  ? `${relatedItem.dimensions.width}" x ${relatedItem.dimensions.height}"` 
+                  : 'Custom Size',
+                price: relatedItem.price,
+                image: relatedItem.image_urls[0] || '/images/collections/placeholder.png',
+                available: relatedItem.status === 'available',
+              }));
+            setRelatedArtworks(filteredRelated);
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching artwork details:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (id) {
+      fetchArtwork();
     }
   }, [id]);
   
@@ -145,8 +117,7 @@ export default function ArtworkDetailPage() {
     );
   }
   
-  // Get related artworks
-  const relatedArtworks = artwork.relatedArtworks.map((relatedId: number) => artworkData[relatedId]).filter(Boolean);
+
   
   return (
     <div className="pt-20 min-h-screen">
@@ -168,33 +139,42 @@ export default function ArtworkDetailPage() {
             {/* Artwork Images */}
             <div>
               {/* Main Image */}
-              <div className="bg-gray-100 rounded-lg overflow-hidden aspect-square mb-4">
-                <div className="w-full h-full bg-gray-200 flex items-center justify-center relative">
-                  <p className="text-gray-500">Artwork Image {activeImage + 1}</p>
-                  {!artwork.available && (
-                    <div className="absolute top-4 right-4 bg-red-500 text-white text-sm font-bold px-3 py-1 rounded-md">
-                      SOLD
-                    </div>
-                  )}
-                </div>
+              <div className="bg-gray-100 rounded-lg overflow-hidden aspect-square mb-4 relative">
+                <Image
+                  src={artwork.images[activeImage]}
+                  alt={artwork.title}
+                  fill
+                  className="object-cover"
+                  priority
+                />
+                {!artwork.available && (
+                  <div className="absolute top-4 right-4 bg-red-500 text-white text-sm font-bold px-3 py-1 rounded-md z-10">
+                    SOLD
+                  </div>
+                )}
               </div>
               
               {/* Thumbnail Images */}
-              <div className="flex space-x-2">
-                {artwork.images.map((image: string, index: number) => (
-                  <button
-                    key={index}
-                    onClick={() => setActiveImage(index)}
-                    className={`bg-gray-100 rounded-md overflow-hidden w-20 h-20 flex-shrink-0 ${
-                      activeImage === index ? 'ring-2 ring-accent' : ''
-                    }`}
-                  >
-                    <div className="w-full h-full bg-gray-200 flex items-center justify-center">
-                      <p className="text-xs text-gray-500">{index + 1}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
+              {artwork.images.length > 1 && (
+                <div className="flex space-x-2 overflow-x-auto pb-2">
+                  {artwork.images.map((image: string, index: number) => (
+                    <button
+                      key={index}
+                      onClick={() => setActiveImage(index)}
+                      className={`relative w-20 h-20 rounded-md overflow-hidden flex-shrink-0 ${
+                        activeImage === index ? 'ring-2 ring-accent' : 'opacity-70 hover:opacity-100 transition-opacity'
+                      }`}
+                    >
+                      <Image
+                        src={image}
+                        alt={`${artwork.title} detail ${index + 1}`}
+                        fill
+                        className="object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
               
               {/* Visualization Button */}
               <button
@@ -306,9 +286,12 @@ export default function ArtworkDetailPage() {
                 className="bg-white rounded-lg shadow-sm overflow-hidden transition-transform hover:shadow-md"
               >
                 <div className="relative aspect-square">
-                  <div className="absolute inset-0 bg-gray-200 flex items-center justify-center">
-                    <p className="text-gray-500 text-sm">Artwork Image</p>
-                  </div>
+                  <Image
+                    src={related.image}
+                    alt={related.title}
+                    fill
+                    className="object-cover"
+                  />
                   {!related.available && (
                     <div className="absolute top-0 right-0 bg-red-500 text-white text-xs font-bold px-2 py-1">
                       SOLD
