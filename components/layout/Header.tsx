@@ -116,7 +116,7 @@ export default function Header() {
             </div>
           ) : (
             <Link 
-              href="/test" 
+              href="/auth" 
               className="bg-accent text-white text-xs px-4 py-1.5 rounded hover:bg-primary transition-colors ml-2 font-medium"
             >
               Sign In
@@ -204,7 +204,7 @@ export default function Header() {
                   </button>
                 ) : (
                   <Link 
-                    href="/test" 
+                    href="/auth" 
                     className="bg-accent text-white text-xs px-4 py-1.5 rounded hover:bg-primary transition-colors font-medium"
                   >
                     Sign In
