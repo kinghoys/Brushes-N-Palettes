@@ -5,11 +5,14 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import { FiArrowLeft, FiShoppingCart, FiEye, FiHeart, FiShare2, FiCheck } from 'react-icons/fi';
-import { artworkService } from '@/src/supabase/services/artworkService';
+import { productService } from '@/src/supabase/services/productService';
+import { useCart } from '@/context/CartContext';
+import WishlistButton from '@/components/common/WishlistButton';
 
 export default function ArtworkDetailPage() {
   const params = useParams();
   const id = params.id as string;
+  const { addItem } = useCart();
   const [artwork, setArtwork] = useState<any>(null);
   const [relatedArtworks, setRelatedArtworks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -18,73 +21,72 @@ export default function ArtworkDetailPage() {
   const [visualizeOpen, setVisualizeOpen] = useState(false);
   
   useEffect(() => {
-    const fetchArtwork = async () => {
+    const fetchProduct = async () => {
       try {
-        const data = await artworkService.getArtwork(id);
+        const data = await productService.getProduct(id);
         if (data) {
-          const mapped = {
+          setArtwork({
             id: data.id,
             title: data.title,
-            category: data.category[0] || 'Uncategorized',
-            medium: data.medium || 'Oil on Canvas',
-            dimensions: data.dimensions 
-              ? `${data.dimensions.width}" x ${data.dimensions.height}"` 
-              : 'Custom Size',
-            price: data.price,
-            images: data.image_urls && data.image_urls.length > 0 
-              ? data.image_urls 
+            category: data.catalogs?.name || 'Uncategorized',
+            medium: 'Original Painting',
+            dimensions: 'Custom Size',
+            price: Number(data.price),
+            images: data.images && data.images.length > 0
+              ? data.images
               : ['/images/collections/placeholder.png'],
             description: data.description || 'A beautiful painting created by Brushes and Palettes.',
             yearCreated: data.created_at ? new Date(data.created_at).getFullYear() : 2026,
-            available: data.status === 'available',
+            available: data.stock > 0,
             details: [
-              `Original ${data.medium || 'painting'} on gallery-wrapped canvas`,
+              `Original painting on gallery-wrapped canvas`,
               'Sides are painted (no framing required)',
               'Signed on the front and back',
               'Includes certificate of authenticity',
               'Ready to hang with wire backing'
             ]
-          };
-          setArtwork(mapped);
+          });
 
-          // Fetch related artworks from the same category
-          if (data.category && data.category.length > 0) {
-            const { artworks: related } = await artworkService.getArtworks(0, {
-              category: data.category[0]
-            });
-            const filteredRelated = related
-              .filter(item => item.id !== data.id)
-              .slice(0, 3)
-              .map(relatedItem => ({
-                id: relatedItem.id,
-                title: relatedItem.title,
-                category: relatedItem.category[0] || 'Uncategorized',
-                medium: relatedItem.medium || 'Oil on Canvas',
-                dimensions: relatedItem.dimensions 
-                  ? `${relatedItem.dimensions.width}" x ${relatedItem.dimensions.height}"` 
-                  : 'Custom Size',
-                price: relatedItem.price,
-                image: relatedItem.image_urls[0] || '/images/collections/placeholder.png',
-                available: relatedItem.status === 'available',
-              }));
-            setRelatedArtworks(filteredRelated);
+          // Fetch related products from same catalog
+          if (data.catalog_id) {
+            const related = await productService.getProducts({ catalogId: data.catalog_id });
+            setRelatedArtworks(
+              related
+                .filter(p => p.id !== data.id)
+                .slice(0, 3)
+                .map(p => ({
+                  id: p.id,
+                  title: p.title,
+                  category: p.catalogs?.name || 'Uncategorized',
+                  medium: 'Original Painting',
+                  dimensions: 'Custom Size',
+                  price: Number(p.price),
+                  image: p.images[0] || '/images/collections/placeholder.png',
+                  available: p.stock > 0,
+                }))
+            );
           }
         }
       } catch (err) {
-        console.error('Error fetching artwork details:', err);
+        console.error('Error fetching product:', err);
       } finally {
         setLoading(false);
       }
     };
 
-    if (id) {
-      fetchArtwork();
-    }
+    if (id) fetchProduct();
   }, [id]);
   
   const handleAddToCart = () => {
-    // In a real app, this would add the item to a cart state or API
-    console.log('Adding to cart:', artwork);
+    if (!artwork) return;
+    addItem({
+      id: artwork.id,
+      title: artwork.title,
+      price: artwork.price,
+      image: artwork.images[0],
+      medium: artwork.medium,
+      size: artwork.dimensions,
+    });
     setAddedToCart(true);
     
     // Reset after 3 seconds
@@ -196,7 +198,7 @@ export default function ArtworkDetailPage() {
                 <span className="text-gray-600">{artwork.yearCreated}</span>
               </div>
               
-              <p className="text-2xl font-medium mb-6">${artwork.price.toLocaleString()}</p>
+              <p className="text-2xl font-bold text-accent mb-6">₹{artwork.price.toLocaleString()}</p>
               
               <div className="space-y-4 mb-8">
                 <div className="flex">
@@ -257,12 +259,11 @@ export default function ArtworkDetailPage() {
                   </button>
                 )}
                 
-                <div className="flex space-x-4">
-                  <button className="flex-1 py-3 border border-gray-300 rounded-md flex items-center justify-center hover:bg-gray-50 transition-colors">
-                    <FiHeart className="mr-2" />
-                    Save
-                  </button>
-                  <button className="flex-1 py-3 border border-gray-300 rounded-md flex items-center justify-center hover:bg-gray-50 transition-colors">
+                <div className="flex space-x-4 items-center">
+                  <div className="flex-1">
+                    <WishlistButton productId={artwork.id} variant="button" />
+                  </div>
+                  <button className="flex-1 py-3 border border-gray-300 rounded-md flex items-center justify-center hover:bg-gray-50 transition-colors h-full">
                     <FiShare2 className="mr-2" />
                     Share
                   </button>
@@ -280,34 +281,36 @@ export default function ArtworkDetailPage() {
           
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {relatedArtworks.map((related: any) => (
-              <Link 
+              <div 
                 key={related.id}
-                href={`/gallery/${related.id}`}
-                className="bg-white rounded-lg shadow-sm overflow-hidden transition-transform hover:shadow-md"
+                className="bg-white rounded-lg shadow-sm overflow-hidden transition-transform hover:shadow-md relative"
               >
-                <div className="relative aspect-square">
-                  <Image
-                    src={related.image}
-                    alt={related.title}
-                    fill
-                    className="object-cover"
-                  />
-                  {!related.available && (
-                    <div className="absolute top-0 right-0 bg-red-500 text-white text-xs font-bold px-2 py-1">
-                      SOLD
-                    </div>
-                  )}
-                </div>
-                
-                <div className="p-4">
-                  <div className="flex justify-between items-start">
-                    <h3 className="font-medium text-lg">{related.title}</h3>
-                    <span className="font-bold">${related.price}</span>
+                <WishlistButton productId={related.id} />
+                <Link href={`/gallery/${related.id}`} className="block">
+                  <div className="relative aspect-square">
+                    <Image
+                      src={related.image}
+                      alt={related.title}
+                      fill
+                      className="object-cover"
+                    />
+                    {!related.available && (
+                      <div className="absolute top-0 right-0 bg-red-500 text-white text-xs font-bold px-2 py-1">
+                        SOLD
+                      </div>
+                    )}
                   </div>
-                  <p className="text-sm text-gray-500 mb-2">{related.category} • {related.medium}</p>
-                  <p className="text-sm text-gray-500">{related.dimensions}</p>
-                </div>
-              </Link>
+                  
+                  <div className="p-4">
+                    <div className="flex justify-between items-start">
+                      <h3 className="font-medium text-lg">{related.title}</h3>
+                      <span className="font-bold">₹{related.price.toLocaleString()}</span>
+                    </div>
+                    <p className="text-sm text-gray-500 mb-2">{related.category} • {related.medium}</p>
+                    <p className="text-sm text-gray-500">{related.dimensions}</p>
+                  </div>
+                </Link>
+              </div>
             ))}
           </div>
         </div>

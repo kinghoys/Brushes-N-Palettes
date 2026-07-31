@@ -4,10 +4,13 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { FiFilter, FiX, FiChevronDown, FiGrid, FiList } from 'react-icons/fi';
-import { artworkService, Artwork } from '@/src/supabase/services/artworkService';
+import { productService, Product } from '@/src/supabase/services/productService';
+import { useCart } from '@/context/CartContext';
+import WishlistButton from '@/components/common/WishlistButton';
 
 export default function GalleryPage() {
-  const [artworks, setArtworks] = useState<Artwork[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const { addItem } = useCart();
   const [loading, setLoading] = useState(true);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -15,34 +18,32 @@ export default function GalleryPage() {
     categories: [] as string[],
     medium: [] as string[],
     priceRange: { min: 0, max: 2000 },
-    availability: 'all', // 'all', 'available', 'sold'
+    availability: 'all',
   });
 
   useEffect(() => {
-    const fetchArtworks = async () => {
+    const fetchProducts = async () => {
       try {
-        const { artworks: fetchedArtworks } = await artworkService.getArtworks(0);
-        setArtworks(fetchedArtworks);
+        const data = await productService.getProducts();
+        setProducts(data);
       } catch (err) {
-        console.error('Error fetching artworks:', err);
+        console.error('Error fetching products:', err);
       } finally {
         setLoading(false);
       }
     };
-    fetchArtworks();
+    fetchProducts();
   }, []);
 
-  const galleryItems = artworks.map(item => ({
+  const galleryItems = products.map(item => ({
     id: item.id,
     title: item.title,
-    category: item.category[0] || 'Uncategorized',
-    medium: item.medium || 'Oil on Canvas',
-    dimensions: item.dimensions 
-      ? `${item.dimensions.width}" x ${item.dimensions.height}"` 
-      : 'Custom Size',
-    price: item.price,
-    image: item.image_urls[0] || '/images/collections/placeholder.png',
-    available: item.status === 'available',
+    category: item.catalogs?.name || 'Uncategorized',
+    medium: 'Original Painting',
+    dimensions: 'Custom Size',
+    price: Number(item.price),
+    image: item.images[0] || '/images/collections/placeholder.png',
+    available: item.stock > 0,
   }));
 
   // Get unique categories and mediums for filters
@@ -507,6 +508,7 @@ export default function GalleryPage() {
                       }`}
                     >
                       <div className={viewMode === 'grid' ? "relative aspect-square" : "relative w-1/3 aspect-square"}>
+                        <WishlistButton productId={item.id} />
                         <div className="relative w-full h-full">
                           <Image
                             src={item.image}
@@ -527,7 +529,7 @@ export default function GalleryPage() {
                       <div className={viewMode === 'grid' ? "p-4" : "p-4 flex-1"}>
                         <div className="flex justify-between items-start">
                           <h3 className="font-medium text-lg">{item.title}</h3>
-                          <span className="font-bold">${item.price}</span>
+                          <span className="font-bold">₹{item.price.toLocaleString()}</span>
                         </div>
                         <p className="text-sm text-gray-500 mb-2">{item.category} • {item.medium}</p>
                         <p className="text-sm text-gray-500 mb-4">{item.dimensions}</p>
@@ -540,7 +542,10 @@ export default function GalleryPage() {
                             View Details
                           </Link>
                           {item.available && (
-                            <button className="flex-1 bg-accent text-white py-2 rounded-md hover:bg-opacity-90 transition-colors">
+                            <button 
+                              onClick={() => addItem({ id: item.id, title: item.title, price: item.price, image: item.image, medium: item.medium, size: item.dimensions })}
+                              className="flex-1 bg-accent text-white py-2 rounded-md hover:bg-opacity-90 transition-colors"
+                            >
                               Add to Cart
                             </button>
                           )}

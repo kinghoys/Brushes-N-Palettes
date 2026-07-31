@@ -5,6 +5,8 @@ import { AuthProvider } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
+import CartDrawer from '@/components/cart/CartDrawer';
+import FloatingActions from '@/components/common/FloatingActions';
 
 // Load fonts
 const inter = Inter({
@@ -36,6 +38,8 @@ export default function RootLayout({
         <AuthProvider>
           <CartProvider>
             <Header />
+            <CartDrawer />
+            <FloatingActions />
             <main className="flex-grow">
               {children}
             </main>

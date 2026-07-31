@@ -11,8 +11,8 @@ export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const pathname = usePathname();
-  const { user, logout } = useAuth();
-  const { itemCount } = useCart();
+  const { user, logout, isAdmin } = useAuth();
+  const { itemCount, openCart } = useCart();
 
   // Handle scroll effect
   useEffect(() => {
@@ -91,9 +91,10 @@ export default function Header() {
           >
             <FiSearch size={20} />
           </button>
-          <Link 
-            href="/cart" 
+          <button 
+            onClick={openCart}
             className="p-2 hover:text-accent transition-colors relative"
+            aria-label="Open Cart"
           >
             <FiShoppingCart size={20} />
             {itemCount > 0 && (
@@ -101,12 +102,24 @@ export default function Header() {
                 {itemCount}
               </span>
             )}
-          </Link>
+          </button>
           {user ? (
-            <div className="flex items-center space-x-3 ml-2">
-              <span className="text-xs text-gray-500 max-w-[120px] truncate" title={user.email}>
+            <div className="flex items-center space-x-4 ml-2">
+              {isAdmin && (
+                <Link 
+                  href="/admin" 
+                  className="text-xs font-bold text-accent hover:text-primary transition-colors uppercase tracking-wider"
+                >
+                  Admin Panel
+                </Link>
+              )}
+              <Link 
+                href="/profile" 
+                className="text-xs text-primary hover:text-accent font-medium truncate max-w-[120px] transition-colors"
+                title="Go to profile"
+              >
                 {user.email}
-              </span>
+              </Link>
               <button 
                 onClick={() => logout()}
                 className="bg-primary text-white text-xs px-3 py-1.5 rounded hover:bg-accent transition-colors"
@@ -175,6 +188,24 @@ export default function Header() {
               Contact
             </Link>
             <div className="flex flex-col space-y-4 pt-4 border-t">
+              {isAdmin && (
+                <Link 
+                  href="/admin" 
+                  onClick={() => setIsMenuOpen(false)}
+                  className="text-sm font-bold text-accent hover:text-primary transition-colors uppercase tracking-wider block text-center"
+                >
+                  Admin Panel
+                </Link>
+              )}
+              {user && (
+                <Link 
+                  href="/profile" 
+                  onClick={() => setIsMenuOpen(false)}
+                  className="text-sm font-semibold text-primary hover:text-accent transition-colors block text-center"
+                >
+                  My Profile ({user.email})
+                </Link>
+              )}
               <div className="flex items-center space-x-4 justify-between">
                 <div className="flex items-center space-x-4">
                   <button 
@@ -183,9 +214,13 @@ export default function Header() {
                   >
                     <FiSearch size={20} />
                   </button>
-                  <Link 
-                    href="/cart" 
+                  <button 
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      openCart();
+                    }}
                     className="p-2 hover:text-accent transition-colors relative"
+                    aria-label="Open Cart"
                   >
                     <FiShoppingCart size={20} />
                     {itemCount > 0 && (
@@ -193,11 +228,14 @@ export default function Header() {
                         {itemCount}
                       </span>
                     )}
-                  </Link>
+                  </button>
                 </div>
                 {user ? (
                   <button 
-                    onClick={() => logout()}
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      logout();
+                    }}
                     className="bg-primary text-white text-xs px-3 py-1.5 rounded hover:bg-accent transition-colors"
                   >
                     Logout
@@ -205,17 +243,13 @@ export default function Header() {
                 ) : (
                   <Link 
                     href="/auth" 
+                    onClick={() => setIsMenuOpen(false)}
                     className="bg-accent text-white text-xs px-4 py-1.5 rounded hover:bg-primary transition-colors font-medium"
                   >
                     Sign In
                   </Link>
                 )}
               </div>
-              {user && (
-                <span className="text-xs text-gray-500 truncate text-center block w-full">
-                  Logged in as: {user.email}
-                </span>
-              )}
             </div>
           </nav>
         </div>

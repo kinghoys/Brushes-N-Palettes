@@ -10,25 +10,29 @@ interface CartItem {
   price: number;
   quantity: number;
   image: string;
-  type: 'original' | 'print' | 'merchandise';
+  type?: 'original' | 'print' | 'merchandise';
+  size?: string;
+  medium?: string;
 }
 
 interface CartContextType {
   items: CartItem[];
-  addItem: (item: CartItem) => void;
+  addItem: (item: Omit<CartItem, 'quantity'>) => void;
   removeItem: (itemId: string) => void;
   updateQuantity: (itemId: string, quantity: number) => void;
   clearCart: () => void;
   total: number;
   itemCount: number;
+  isOpen: boolean;
+  openCart: () => void;
+  closeCart: () => void;
 }
 
 const CartContext = createContext<CartContextType | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
-  const { user } = useAuth();
-  const supabase = createClient();
+  const [isOpen, setIsOpen] = useState(false);
 
   // Calculate total price
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -36,66 +40,24 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   // Calculate total items
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
-  // Load cart when user logs in/out
+  // Load cart on mount
   useEffect(() => {
-    const loadCart = async () => {
-      if (user) {
-        try {
-          const { data, error } = await supabase
-            .from('carts')
-            .select('items')
-            .eq('user_id', user.id)
-            .single();
-
-          if (error) {
-            // PGRST116 is postgrest error for no rows returned, which is fine initially
-            if (error.code !== 'PGRST116') {
-              console.error('Error loading cart:', error);
-            }
-          } else if (data && data.items) {
-            setItems(data.items as CartItem[]);
-          }
-        } catch (err) {
-          console.error('Error in loadCart:', err);
-        }
-      } else {
-        // Load from localStorage when not logged in
-        const savedCart = localStorage.getItem('cart');
-        if (savedCart) {
-          setItems(JSON.parse(savedCart));
-        }
+    const savedCart = localStorage.getItem('bp_cart');
+    if (savedCart) {
+      try {
+        setItems(JSON.parse(savedCart));
+      } catch (err) {
+        console.error('Failed to parse saved cart:', err);
       }
-    };
-
-    loadCart();
-  }, [user, supabase]);
+    }
+  }, []);
 
   // Save cart when it changes
   useEffect(() => {
-    const saveCart = async () => {
-      if (user) {
-        try {
-          // Save/Upsert to Supabase carts table
-          const { error } = await supabase
-            .from('carts')
-            .upsert({ user_id: user.id, items }, { onConflict: 'user_id' });
+    localStorage.setItem('bp_cart', JSON.stringify(items));
+  }, [items]);
 
-          if (error) {
-            console.error('Error saving cart to database:', error);
-          }
-        } catch (err) {
-          console.error('Error in saveCart:', err);
-        }
-      } else {
-        // Save to localStorage for guests
-        localStorage.setItem('cart', JSON.stringify(items));
-      }
-    };
-
-    saveCart();
-  }, [items, user, supabase]);
-
-  const addItem = (newItem: CartItem) => {
+  const addItem = (newItem: Omit<CartItem, 'quantity'>) => {
     setItems(currentItems => {
       const existingItem = currentItems.find(item => item.id === newItem.id);
       
@@ -109,6 +71,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       
       return [...currentItems, { ...newItem, quantity: 1 }];
     });
+    setIsOpen(true); // Open the drawer on add
   };
 
   const removeItem = (itemId: string) => {
@@ -132,6 +95,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setItems([]);
   };
 
+  const openCart = () => setIsOpen(true);
+  const closeCart = () => setIsOpen(false);
+
   return (
     <CartContext.Provider value={{
       items,
@@ -140,7 +106,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       updateQuantity,
       clearCart,
       total,
-      itemCount
+      itemCount,
+      isOpen,
+      openCart,
+      closeCart
     }}>
       {children}
     </CartContext.Provider>
@@ -154,3 +123,4 @@ export function useCart() {
   }
   return context;
 }
+

@@ -21,7 +21,6 @@ envContent.split('\n').forEach(line => {
 });
 
 const supabaseUrl = envVars['NEXT_PUBLIC_SUPABASE_URL'];
-// Use secret key if available to bypass RLS, otherwise fallback to public anon key
 const supabaseKey = envVars['SUPABASE_SECRET_KEY'] || envVars['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'];
 
 if (!supabaseUrl || !supabaseKey) {
@@ -32,182 +31,224 @@ if (!supabaseUrl || !supabaseKey) {
 console.log('Initializing Supabase client...');
 const supabase = createClient(supabaseUrl, supabaseKey);
 
-const artworksToSeed = [
+// Define Catalogs to seed
+const catalogsToSeed = [
+  { name: 'Abstract', slug: 'abstract', description: 'Vibrant modern abstract artworks featuring bold colors and shapes.', emoji: '🎨' },
+  { name: 'Landscape', slug: 'landscape', description: 'Scenic vistas, sunsets, mountains, and forest landscapes.', emoji: '🏔️' },
+  { name: 'Traditional', slug: 'traditional', description: 'Traditional folk art styles, cultural heritage pieces, and handmade detailing.', emoji: '🏺' },
+  { name: 'Still Life', slug: 'still-life', description: 'Harmonious compositions of flora, objects, and everyday scenes.', emoji: '💐' }
+];
+
+const productsToSeed = [
   {
     fileName: 'sunset-glow.jpeg',
     title: 'Sunset Glow',
-    category: 'Landscape',
-    medium: 'Acrylic on Canvas',
-    dimensions: { width: 24, height: 36, unit: 'in' },
+    catalogSlug: 'landscape',
+    description: 'A glowing mountain sunset acrylic painting on fine linen canvas, depicting rich orange sky and purple twilight peaks.',
     price: 850,
-    available: true,
+    customizable: true,
+    stock: 1,
   },
   {
     fileName: 'face-expression.jpg',
     title: 'Face Expression',
-    category: 'Portrait',
-    medium: 'Oil on Canvas',
-    dimensions: { width: 30, height: 40, unit: 'in' },
+    catalogSlug: 'portrait', // Fallback to traditional or create if needed
+    description: 'An expressive oil on canvas portrait painting exploring abstract human emotions.',
     price: 950,
-    available: true,
+    customizable: true,
+    stock: 1,
   },
   {
     fileName: 'madhubani-heritage.jpg',
     title: 'Madhubani Folk Heritage',
-    category: 'Traditional',
-    medium: 'Natural Pigments on Handmade Paper',
-    dimensions: { width: 24, height: 24, unit: 'in' },
+    catalogSlug: 'traditional',
+    description: 'A traditional Indian Madhubani painting created with natural pigments and double line borders on handmade paper.',
     price: 1200,
-    available: true,
+    customizable: false,
+    stock: 1,
   },
   {
     fileName: 'modern-stroke.jpg',
     title: 'Modern Strokes',
-    category: 'Abstract',
-    medium: 'Mixed Media',
-    dimensions: { width: 36, height: 48, unit: 'in' },
+    catalogSlug: 'abstract',
+    description: 'Mixed media abstract art canvas showcasing strong geometric outlines and dynamic palette knife textures.',
     price: 1100,
-    available: true,
+    customizable: true,
+    stock: 1,
   },
   {
     fileName: 'colorful-canvas.jpeg',
     title: 'Colorful Vibrations',
-    category: 'Abstract',
-    medium: 'Acrylic on Canvas',
-    dimensions: { width: 40, height: 40, unit: 'in' },
+    catalogSlug: 'abstract',
+    description: 'Vibrant heavy acrylic brush strokes canvas featuring all spectrum colors in perfect harmony.',
     price: 1400,
-    available: true,
+    customizable: true,
+    stock: 1,
   },
   {
     fileName: 'autumn-watercolor.jpg',
     title: 'Autumn Watercolor Breeze',
-    category: 'Landscape',
-    medium: 'Watercolor on Paper',
-    dimensions: { width: 18, height: 24, unit: 'in' },
+    catalogSlug: 'landscape',
+    description: 'Delicate watercolor painting showing falling orange leaves, autumn woodlands, and windy skies.',
     price: 750,
-    available: true,
+    customizable: false,
+    stock: 1,
   },
   {
     fileName: 'blue-waves.jpeg',
     title: 'Blue Sea Waves',
-    category: 'Landscape',
-    medium: 'Oil on Canvas',
-    dimensions: { width: 24, height: 30, unit: 'in' },
+    catalogSlug: 'landscape',
+    description: 'A calming oil painting of blue sea waves crashing on sand under soft afternoon clouds.',
     price: 900,
-    available: true,
+    customizable: true,
+    stock: 1,
   },
   {
     fileName: 'forest-path.jpeg',
     title: 'Golden Forest Path',
-    category: 'Landscape',
-    medium: 'Oil on Canvas',
-    dimensions: { width: 30, height: 30, unit: 'in' },
+    catalogSlug: 'landscape',
+    description: 'Oil on canvas painting depicting a sun-dappled walking trail through golden autumn trees.',
     price: 950,
-    available: true,
+    customizable: true,
+    stock: 1,
   },
   {
     fileName: 'floral-harmony.jpeg',
     title: 'Floral Harmony',
-    category: 'Still Life',
-    medium: 'Acrylic on Canvas',
-    dimensions: { width: 20, height: 20, unit: 'in' },
+    catalogSlug: 'still-life',
+    description: 'Acrylic still life canvas featuring a beautiful vase filled with garden flowers and delicate petals.',
     price: 650,
-    available: true,
+    customizable: false,
+    stock: 1,
   },
   {
     fileName: 'misty-morning.jpeg',
     title: 'Misty Morning Meadow',
-    category: 'Landscape',
-    medium: 'Oil on Canvas',
-    dimensions: { width: 24, height: 36, unit: 'in' },
+    catalogSlug: 'landscape',
+    description: 'Oil landscape capturing green fields, wildflowers, and thick white fog at early dawn.',
     price: 800,
-    available: true,
+    customizable: true,
+    stock: 1,
   },
   {
     fileName: 'mountain-landscape.jpg',
     title: 'Mountain Serenade',
-    category: 'Landscape',
-    medium: 'Oil on Canvas',
-    dimensions: { width: 40, height: 60, unit: 'in' },
+    catalogSlug: 'landscape',
+    description: 'A large-scale dramatic mountain landscape oil painting with snowy peaks and evergreen pine forests.',
     price: 1600,
-    available: true,
+    customizable: true,
+    stock: 1,
   },
   {
     fileName: 'abstract-splash.jpeg',
     title: 'Cosmic Abstract Splash',
-    category: 'Abstract',
-    medium: 'Acrylic on Canvas',
-    dimensions: { width: 48, height: 48, unit: 'in' },
+    catalogSlug: 'abstract',
+    description: 'A beautiful extra-large cosmic abstract canvas showcasing splashes of gold, navy blue, and stellar nebulas.',
     price: 1800,
-    available: true,
+    customizable: true,
+    stock: 1,
   },
 ];
 
 async function seed() {
   console.log('Starting seed process...');
 
-  console.log('Verifying storage buckets...');
+  console.log('Verifying storage bucket: site-media...');
   try {
-    const { error: err1 } = await supabase.storage.createBucket('artworks', { public: true });
-    if (err1) console.log('Artworks bucket check:', err1.message);
-    const { error: err2 } = await supabase.storage.createBucket('commission-references', { public: true });
-    if (err2) console.log('Commission-references bucket check:', err2.message);
+    const { error } = await supabase.storage.createBucket('site-media', { public: true });
+    if (error) console.log('site-media bucket check:', error.message);
   } catch (err) {
-    console.log('Error verifying buckets:', err.message);
+    console.log('Error verifying site-media bucket:', err.message);
   }
 
-  for (const art of artworksToSeed) {
-    const filePath = path.join(__dirname, '..', 'public', 'images', 'collections', art.fileName);
+  // 1. Seed Catalogs and capture their IDs
+  console.log('Seeding Catalogs...');
+  const catalogIds = {};
+  for (const cat of catalogsToSeed) {
+    // Check if catalog exists
+    const { data: existing } = await supabase
+      .from('catalogs')
+      .select('id')
+      .eq('slug', cat.slug)
+      .maybeSingle();
+
+    if (existing) {
+      console.log(`Catalog "${cat.name}" already exists with ID: ${existing.id}`);
+      catalogIds[cat.slug] = existing.id;
+    } else {
+      const { data, error } = await supabase
+        .from('catalogs')
+        .insert(cat)
+        .select('id')
+        .single();
+
+      if (error) {
+        console.error(`Error inserting catalog ${cat.name}:`, error.message);
+      } else {
+        console.log(`Catalog "${cat.name}" seeded successfully with ID: ${data.id}`);
+        catalogIds[cat.slug] = data.id;
+      }
+    }
+  }
+
+  // Special check: portrait is mapped to traditional catalog if not explicitly in catalogs
+  catalogIds['portrait'] = catalogIds['traditional']; 
+
+  // 2. Upload images and Seed Products
+  console.log('Seeding Products...');
+  for (const prod of productsToSeed) {
+    const filePath = path.join(__dirname, '..', 'public', 'images', 'collections', prod.fileName);
     if (!fs.existsSync(filePath)) {
       console.warn(`Local file not found at: ${filePath}, skipping upload.`);
       continue;
     }
 
-    console.log(`Reading local file: ${art.fileName}...`);
+    console.log(`Reading local file: ${prod.fileName}...`);
     const fileBuffer = fs.readFileSync(filePath);
     
-    // Upload image to Supabase Storage
-    const storagePath = `artworks/${art.fileName}`;
-    console.log(`Uploading to storage bucket artworks path: ${storagePath}...`);
+    // Upload image to site-media/catalog/
+    const storagePath = `catalog/${prod.fileName}`;
+    console.log(`Uploading to site-media path: ${storagePath}...`);
     
-    const { data: uploadData, error: uploadError } = await supabase.storage
-      .from('artworks')
+    const { error: uploadError } = await supabase.storage
+      .from('site-media')
       .upload(storagePath, fileBuffer, {
-        contentType: 'image/png',
+        contentType: 'image/jpeg',
         upsert: true
       });
 
     if (uploadError) {
-      console.error(`Error uploading ${art.fileName}:`, uploadError.message);
+      console.error(`Error uploading ${prod.fileName}:`, uploadError.message);
       continue;
     }
 
     // Get public URL
     const { data: { publicUrl } } = supabase.storage
-      .from('artworks')
+      .from('site-media')
       .getPublicUrl(storagePath);
 
     console.log(`Uploaded successfully. Public URL: ${publicUrl}`);
 
-    // Insert artwork into database
-    console.log(`Inserting artwork "${art.title}" into database...`);
+    // Insert Product into database
+    const catalogId = catalogIds[prod.catalogSlug] || null;
+    console.log(`Inserting product "${prod.title}" associated with catalog slug "${prod.catalogSlug}"...`);
     const { error: insertError } = await supabase
-      .from('artworks')
+      .from('products')
       .insert({
-        title: art.title,
-        price: art.price,
-        medium: art.medium,
-        dimensions: art.dimensions,
-        category: [art.category],
-        image_urls: [publicUrl],
-        status: art.available ? 'available' : 'sold',
-        type: 'original'
+        catalog_id: catalogId,
+        title: prod.title,
+        description: prod.description,
+        price: prod.price,
+        images: [publicUrl],
+        customizable: prod.customizable,
+        stock: prod.stock,
+        artist_name: 'Brushes and Palettes'
       });
 
     if (insertError) {
-      console.error(`Error inserting database row for ${art.title}:`, insertError.message);
+      console.error(`Error inserting database row for ${prod.title}:`, insertError.message);
     } else {
-      console.log(`Seeded ${art.title} successfully!`);
+      console.log(`Seeded product "${prod.title}" successfully!`);
     }
   }
 

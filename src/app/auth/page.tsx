@@ -31,7 +31,7 @@ export default function AuthPage() {
       if (isLogin) {
         await signIn(email, password);
       } else {
-        await signUp(email, password);
+        await signUp(email, password, { fullName: name });
         // Supabase sends a confirmation email, or auto-logs in depending on settings.
         // Let's notify the user or log them in.
       }
