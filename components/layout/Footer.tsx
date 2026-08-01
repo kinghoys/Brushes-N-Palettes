@@ -12,7 +12,7 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           {/* Brand & About */}
           <div className="md:col-span-2">
-            <h3 className="font-serif text-2xl font-bold mb-4">Brushes and Palettes</h3>
+            <h3 className="font-serif text-2xl font-bold mb-4">Painted Drapes</h3>
             <p className="mb-4 max-w-sm">
               Creating unique, expressive paintings that bring color and emotion to your living spaces. Each piece tells a story and is crafted with passion.
             </p>

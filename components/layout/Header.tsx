@@ -40,7 +40,7 @@ export default function Header() {
       <div className="container-custom flex items-center justify-between">
         {/* Logo */}
         <Link href="/" className="font-serif text-2xl font-bold">
-          Brushes and Palettes
+          Painted Drapes
         </Link>
 
         {/* Desktop Menu */}
