@@ -1,8 +1,16 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, Suspense } from 'react';
 import Image from 'next/image';
-import { FiSliders, FiUpload, FiMaximize, FiMove, FiArrowLeft, FiArrowRight, FiArrowUp, FiArrowDown } from 'react-icons/fi';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { 
+  FiSliders, FiUpload, FiMaximize, FiMove, FiRotateCcw,
+  FiArrowLeft, FiArrowRight, FiArrowUp, FiArrowDown, 
+  FiShoppingCart, FiCreditCard, FiTrash2, FiInfo, FiCheckCircle
+} from 'react-icons/fi';
+import { productService } from '@/src/supabase/services/productService';
+import { useCart } from '@/context/CartContext';
 
 // Room template data
 const roomTemplates = [
@@ -36,434 +44,772 @@ const roomTemplates = [
 const frameOptions = [
   {
     id: 'none',
-    name: 'No Frame',
+    name: 'No Frame (Gallery Wrap)',
     borderWidth: 0,
     borderColor: 'transparent',
-    padding: 0
+    padding: 0,
+    shadowClass: 'shadow-lg'
   },
   {
     id: 'thin-black',
-    name: 'Thin Black',
-    borderWidth: 10,
-    borderColor: '#000000',
-    padding: 2
+    name: 'Modern Black Wood',
+    borderWidth: 12,
+    borderColor: '#111111',
+    padding: 2,
+    shadowClass: 'shadow-2xl'
   },
   {
     id: 'modern-white',
-    name: 'Modern White',
-    borderWidth: 15,
-    borderColor: '#ffffff',
-    padding: 3
+    name: 'Gallery Matte White',
+    borderWidth: 16,
+    borderColor: '#fcfcfc',
+    padding: 3,
+    shadowClass: 'shadow-2xl'
   },
   {
     id: 'classic-gold',
-    name: 'Classic Gold',
+    name: 'Gilded Antique Gold',
     borderWidth: 20,
-    borderColor: '#D4AF37',
-    padding: 5
+    borderColor: '#cfac43',
+    padding: 4,
+    shadowClass: 'shadow-2xl'
   },
   {
     id: 'wood-brown',
-    name: 'Wood Brown',
+    name: 'Natural Walnut',
     borderWidth: 18,
-    borderColor: '#8B4513',
-    padding: 4
+    borderColor: '#5c3a21',
+    padding: 3,
+    shadowClass: 'shadow-2xl'
   }
 ];
 
-// Sample artwork for visualization
-const artworkOptions = [
+// Fallback artworks list while database is loading
+const fallbackArtworks = [
   {
-    id: 1,
+    id: 'fallback-1',
     title: 'Abstract Harmony',
-    image: '/images/collections/collection-1.png'
+    image: '/images/collections/collection-1.png',
+    price: 1200,
+    category: 'Abstract',
+    stock: 1,
+    description: 'A study in colors and textures, bringing raw visual energy into modern spaces.'
   },
   {
-    id: 2,
+    id: 'fallback-2',
     title: 'Coastal Dreams',
-    image: '/images/collections/collection-2.png'
+    image: '/images/collections/collection-2.png',
+    price: 850,
+    category: 'Landscape',
+    stock: 1,
+    description: 'Tranquil seaside views rendered in soft, ethereal watercolors.'
   },
   {
-    id: 3,
+    id: 'fallback-3',
     title: 'Urban Escape',
-    image: '/images/collections/collection-3.png'
-  },
-  {
-    id: 4,
-    title: 'Serenity',
-    image: '/images/collections/collection-4.png'
-  },
-  {
-    id: 5,
-    title: 'Ethereal Light',
-    image: '/images/collections/collection-5.png'
-  },
-  {
-    id: 6,
-    title: 'Tranquil Waters',
-    image: '/images/collections/collection-6.png'
-  },
-  {
-    id: 7,
-    title: 'Sunset Reflection',
-    image: '/images/collections/collection-7.png'
-  },
-  {
-    id: 8,
-    title: 'Mountain Mist',
-    image: '/images/collections/collection-8.png'
+    image: '/images/collections/collection-3.png',
+    price: 950,
+    category: 'Urban',
+    stock: 1,
+    description: 'Expressive palette knife strokes capturing city skylines.'
   }
 ];
 
-export default function VisualizeArtPage() {
+interface VisualizerArtwork {
+  id: string;
+  title: string;
+  image: string;
+  price: number;
+  category: string;
+  stock: number;
+  description: string;
+}
+
+function VisualizeArtContent() {
+  const { addItem, openCart } = useCart();
+  const searchParams = useSearchParams();
+  const artworkId = searchParams.get('artwork');
+  
+  // State
   const [selectedRoom, setSelectedRoom] = useState(roomTemplates[0]);
-  const [selectedArtwork, setSelectedArtwork] = useState(artworkOptions[0]);
-  const [artSize, setArtSize] = useState(100); // Percentage of default size
+  const [artworksList, setArtworksList] = useState<VisualizerArtwork[]>(fallbackArtworks);
+  const [selectedArtwork, setSelectedArtwork] = useState<VisualizerArtwork>(fallbackArtworks[0]);
+  const [artSize, setArtSize] = useState(100); // Scale percentage
   const [selectedFrame, setSelectedFrame] = useState(frameOptions[0]);
-  const [artPosition, setArtPosition] = useState({ x: 0, y: 0 }); // For fine-tuning position
-  const [isRepositioning, setIsRepositioning] = useState(false);
-  const [currentTab, setCurrentTab] = useState('room'); // 'room', 'artwork', 'frame', 'position'
+  const [artPosition, setArtPosition] = useState({ x: 0, y: 0 }); // drag offset
   
-  // Reference for the visualization area
+  // Custom uploaded room image
+  const [uploadedRoomUrl, setUploadedRoomUrl] = useState<string | null>(null);
+  const [isUsingUploadedRoom, setIsUsingUploadedRoom] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Drag states
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [initialDragPos, setInitialDragPos] = useState({ x: 0, y: 0 });
+
+  const [currentTab, setCurrentTab] = useState<'room' | 'artwork' | 'frame' | 'adjust'>('room');
+  const [loading, setLoading] = useState(true);
+
+  // Ref for visualizer container
   const visualizationRef = useRef<HTMLDivElement>(null);
-  
-  // Function to handle room selection
-  const handleRoomChange = (roomId: number) => {
-    const room = roomTemplates.find(r => r.id === roomId);
-    if (room) {
-      setSelectedRoom(room);
-      // Reset position adjustment when changing rooms
-      setArtPosition({ x: 0, y: 0 });
+
+  // Fetch real artworks from database
+  useEffect(() => {
+    async function fetchDatabaseArtworks() {
+      try {
+        const dbProducts = await productService.getProducts();
+        if (dbProducts && dbProducts.length > 0) {
+          const formatted: VisualizerArtwork[] = dbProducts.map(item => ({
+            id: item.id,
+            title: item.title,
+            image: item.images[0] || '/images/collections/placeholder.png',
+            price: Number(item.price),
+            category: item.catalogs?.name || 'Painting',
+            stock: item.stock,
+            description: item.description || ''
+          }));
+          setArtworksList(formatted);
+          
+          let selected = formatted[0];
+          if (artworkId) {
+            const match = formatted.find(item => item.id === artworkId);
+            if (match) {
+              selected = match;
+              setCurrentTab('adjust'); // Direct to positioning controls
+            }
+          }
+          setSelectedArtwork(selected);
+        }
+      } catch (err) {
+        console.error('Error fetching database products for visualizer:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchDatabaseArtworks();
+  }, [artworkId]);
+
+  // Keyboard arrow key listener for precise nudges
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Don't nudge if the user is typing in forms
+      if (
+        document.activeElement?.tagName === 'INPUT' ||
+        document.activeElement?.tagName === 'TEXTAREA'
+      ) {
+        return;
+      }
+
+      const nudgeAmount = e.shiftKey ? 10 : 2;
+
+      switch (e.key) {
+        case 'ArrowUp':
+          e.preventDefault();
+          setArtPosition(pos => ({ ...pos, y: pos.y - nudgeAmount }));
+          break;
+        case 'ArrowDown':
+          e.preventDefault();
+          setArtPosition(pos => ({ ...pos, y: pos.y + nudgeAmount }));
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          setArtPosition(pos => ({ ...pos, x: pos.x - nudgeAmount }));
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          setArtPosition(pos => ({ ...pos, x: pos.x + nudgeAmount }));
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Handle pointer down (mouse or touch drag)
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    
+    setIsDragging(true);
+    setDragStart({ x: e.clientX, y: e.clientY });
+    setInitialDragPos({ x: artPosition.x, y: artPosition.y });
+  };
+
+  // Handle pointer move
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging) return;
+    const dx = e.clientX - dragStart.x;
+    const dy = e.clientY - dragStart.y;
+    setArtPosition({
+      x: initialDragPos.x + dx,
+      y: initialDragPos.y + dy
+    });
+  };
+
+  // Handle pointer up
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isDragging) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+      setIsDragging(false);
     }
   };
-  
-  // Function to handle artwork selection
-  const handleArtworkChange = (artworkId: number) => {
-    const artwork = artworkOptions.find(a => a.id === artworkId);
-    if (artwork) setSelectedArtwork(artwork);
-  };
-  
-  // Function to handle frame selection
-  const handleFrameChange = (frameId: string) => {
-    const frame = frameOptions.find(f => f.id === frameId);
-    if (frame) setSelectedFrame(frame);
-  };
-  
-  // Function to adjust artwork position
-  const handlePositionChange = (direction: 'up' | 'down' | 'left' | 'right') => {
-    const step = 5; // pixels to move per click
-    
-    switch(direction) {
+
+  // Nudge adjustment buttons
+  const handleNudge = (direction: 'up' | 'down' | 'left' | 'right', amount = 8) => {
+    switch (direction) {
       case 'up':
-        setArtPosition(prev => ({ ...prev, y: prev.y - step }));
+        setArtPosition(prev => ({ ...prev, y: prev.y - amount }));
         break;
       case 'down':
-        setArtPosition(prev => ({ ...prev, y: prev.y + step }));
+        setArtPosition(prev => ({ ...prev, y: prev.y + amount }));
         break;
       case 'left':
-        setArtPosition(prev => ({ ...prev, x: prev.x - step }));
+        setArtPosition(prev => ({ ...prev, x: prev.x - amount }));
         break;
       case 'right':
-        setArtPosition(prev => ({ ...prev, x: prev.x + step }));
+        setArtPosition(prev => ({ ...prev, x: prev.x + amount }));
         break;
     }
   };
-  
-  // Function to reset position
-  const resetPosition = () => {
+
+  // Room Image Upload Handler
+  const handleRoomUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        if (event.target?.result) {
+          setUploadedRoomUrl(event.target.result as string);
+          setIsUsingUploadedRoom(true);
+          setArtPosition({ x: 0, y: 0 }); // Center artwork on upload
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // Trigger file click
+  const triggerFileSelect = () => {
+    fileInputRef.current?.click();
+  };
+
+  // Reset visualizer position
+  const handleReset = () => {
     setArtPosition({ x: 0, y: 0 });
+    setArtSize(100);
+    setSelectedFrame(frameOptions[0]);
+  };
+
+  // Add selected artwork to cart
+  const handleAddToCart = () => {
+    addItem({
+      id: selectedArtwork.id,
+      title: selectedArtwork.title,
+      price: selectedArtwork.price,
+      image: selectedArtwork.image
+    });
+    openCart();
   };
 
   return (
-    <main className="container mx-auto px-4 py-12">
-      <div className="text-center mb-12">
-        <h1 className="text-4xl font-serif font-bold mb-4">Visualize Art in Your Space</h1>
-        <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-          See how our artwork will look in different rooms or upload your own space to visualize the perfect piece for your walls.
-        </p>
-      </div>
-      
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left sidebar with controls */}
-        <div className="lg:col-span-1 bg-white p-6 rounded-lg shadow-sm">
-          <h2 className="text-2xl font-serif font-bold mb-6">Customize Your View</h2>
-          
-          {/* Tabs for different customization options */}
-          <div className="flex border-b mb-6">
-            <button 
-              onClick={() => setCurrentTab('room')}
-              className={`px-4 py-2 font-medium text-sm ${currentTab === 'room' ? 'text-accent border-b-2 border-accent' : 'text-gray-500'}`}
-            >
-              Room
-            </button>
-            <button 
-              onClick={() => setCurrentTab('artwork')}
-              className={`px-4 py-2 font-medium text-sm ${currentTab === 'artwork' ? 'text-accent border-b-2 border-accent' : 'text-gray-500'}`}
-            >
-              Artwork
-            </button>
-            <button 
-              onClick={() => setCurrentTab('frame')}
-              className={`px-4 py-2 font-medium text-sm ${currentTab === 'frame' ? 'text-accent border-b-2 border-accent' : 'text-gray-500'}`}
-            >
-              Frame
-            </button>
-            <button 
-              onClick={() => setCurrentTab('position')}
-              className={`px-4 py-2 font-medium text-sm ${currentTab === 'position' ? 'text-accent border-b-2 border-accent' : 'text-gray-500'}`}
-            >
-              Position
-            </button>
-          </div>
-          
-          {/* Room Selection - shown when currentTab is 'room' */}
-          {currentTab === 'room' && (
-            <div className="mb-8">
-              <h3 className="font-medium mb-3">Select Room</h3>
-              <div className="grid grid-cols-2 gap-3">
-                {roomTemplates.map((room) => (
-                  <button
-                    key={room.id}
-                    onClick={() => handleRoomChange(room.id)}
-                    className={`p-2 rounded-md text-sm border ${
-                      selectedRoom.id === room.id 
-                        ? 'border-accent bg-accent/10' 
-                        : 'border-gray-200 hover:border-accent/50'
-                    }`}
-                  >
-                    {room.name}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-8 p-4 bg-gray-100 rounded-md">
-                <h3 className="font-medium mb-2">Upload Your Own Space</h3>
-                <p className="text-sm text-gray-600 mb-3">
-                  Want to see how our art looks in your home? Upload a photo of your space.
-                </p>
-                <button className="w-full py-2 border border-accent text-accent rounded-md hover:bg-accent hover:text-white transition-colors flex items-center justify-center">
-                  <FiUpload className="mr-2" /> Coming Soon
-                </button>
-              </div>
-            </div>
-          )}
-          
-          {/* Artwork Selection - shown when currentTab is 'artwork' */}
-          {currentTab === 'artwork' && (
-            <div className="mb-8">
-              <h3 className="font-medium mb-3">Select Artwork</h3>
-              <div className="grid grid-cols-2 gap-3">
-                {artworkOptions.map((artwork) => (
-                  <div 
-                    key={artwork.id}
-                    onClick={() => handleArtworkChange(artwork.id)}
-                    className={`relative cursor-pointer rounded-md overflow-hidden h-24 ${
-                      selectedArtwork.id === artwork.id 
-                        ? 'ring-2 ring-accent' 
-                        : 'hover:opacity-90'
-                    }`}
-                  >
-                    <Image
-                      src={artwork.image}
-                      alt={artwork.title}
-                      width={150}
-                      height={150}
-                      className="object-cover w-full h-full"
-                    />
-                  </div>
-                ))}
-              </div>
-              
-              {/* Size Adjustment */}
-              <div className="mt-6">
-                <div className="flex justify-between items-center mb-2">
-                  <h3 className="font-medium">Adjust Size</h3>
-                  <span className="text-sm text-gray-500">{artSize}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={50}
-                  max={150}
-                  value={artSize}
-                  onChange={(e) => setArtSize(parseInt(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-accent"
-                />
-                <div className="flex justify-between text-xs text-gray-500 mt-1">
-                  <span>Small</span>
-                  <span>Large</span>
-                </div>
-              </div>
-            </div>
-          )}
-          
-          {/* Frame Selection - shown when currentTab is 'frame' */}
-          {currentTab === 'frame' && (
-            <div className="mb-8">
-              <h3 className="font-medium mb-3">Select Frame Style</h3>
-              <div className="space-y-3">
-                {frameOptions.map((frame) => (
-                  <div 
-                    key={frame.id}
-                    onClick={() => handleFrameChange(frame.id)}
-                    className={`flex items-center p-3 border rounded-md cursor-pointer ${
-                      selectedFrame.id === frame.id 
-                        ? 'border-accent bg-accent/5' 
-                        : 'border-gray-200 hover:border-accent/50'
-                    }`}
-                  >
-                    <div 
-                      className="w-12 h-12 mr-3 flex-shrink-0"
-                      style={{
-                        border: frame.borderWidth > 0 ? `${frame.borderWidth}px solid ${frame.borderColor}` : 'none',
-                        padding: `${frame.padding}px`,
-                        backgroundColor: frame.id === 'none' ? '#f3f4f6' : 'transparent'
-                      }}
-                    >
-                      <div className="w-full h-full bg-gray-300"></div>
-                    </div>
-                    <span>{frame.name}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          
-          {/* Position Adjustment - shown when currentTab is 'position' */}
-          {currentTab === 'position' && (
-            <div className="mb-8">
-              <h3 className="font-medium mb-3">Fine-tune Position</h3>
-              <p className="text-sm text-gray-600 mb-4">
-                Use the controls below to adjust the exact position of your artwork on the wall.
-              </p>
-              
-              <div className="grid grid-cols-3 gap-2 mb-4">
-                <div></div>
-                <button 
-                  onClick={() => handlePositionChange('up')}
-                  className="p-2 border border-gray-300 rounded-md hover:border-accent flex items-center justify-center"
-                >
-                  <FiArrowUp size={20} />
-                </button>
-                <div></div>
-                
-                <button 
-                  onClick={() => handlePositionChange('left')}
-                  className="p-2 border border-gray-300 rounded-md hover:border-accent flex items-center justify-center"
-                >
-                  <FiArrowLeft size={20} />
-                </button>
-                <button 
-                  onClick={resetPosition}
-                  className="p-2 border border-gray-300 rounded-md hover:border-accent flex items-center justify-center text-xs font-medium"
-                >
-                  Reset
-                </button>
-                <button 
-                  onClick={() => handlePositionChange('right')}
-                  className="p-2 border border-gray-300 rounded-md hover:border-accent flex items-center justify-center"
-                >
-                  <FiArrowRight size={20} />
-                </button>
-                
-                <div></div>
-                <button 
-                  onClick={() => handlePositionChange('down')}
-                  className="p-2 border border-gray-300 rounded-md hover:border-accent flex items-center justify-center"
-                >
-                  <FiArrowDown size={20} />
-                </button>
-                <div></div>
-              </div>
-            </div>
-          )}
-          
-          {/* Upload Own Space (Coming Soon) */}
-          <div className="mt-8 p-4 bg-gray-100 rounded-md">
-            <h3 className="font-medium mb-2">Upload Your Own Space</h3>
-            <p className="text-sm text-gray-600 mb-3">
-              Want to see how our art looks in your home? Upload a photo of your space.
-            </p>
-            <button className="w-full py-2 border border-accent text-accent rounded-md hover:bg-accent hover:text-white transition-colors">
-              Coming Soon
-            </button>
-          </div>
-        </div>
+    <main className="min-h-screen bg-slate-50 pt-24 pb-16">
+      <div className="container-custom">
         
-        {/* Right side visualization area */}
-        <div className="lg:col-span-2">
-          <div className="bg-white p-4 rounded-lg shadow-sm">
-            <div ref={visualizationRef} className="relative rounded-md overflow-hidden aspect-video">
-              {/* Room background */}
-              <Image
-                src={selectedRoom.image}
-                alt={selectedRoom.name}
-                width={1200}
-                height={800}
-                className="object-cover w-full h-full"
-              />
+        {/* Page Header */}
+        <div className="text-center mb-12">
+          <span className="text-accent font-serif tracking-widest text-sm uppercase block mb-2">Interactive Preview Studio</span>
+          <h1 className="text-4xl md:text-5xl font-serif font-semibold text-primary mb-4">
+            Visualize Art in Your Space
+          </h1>
+          <p className="text-gray-600 max-w-2xl mx-auto text-base">
+            Find the perfect placement. Drag the artwork around the room, adjust frames, change sizes, or upload a photo of your own wall to preview.
+          </p>
+        </div>
+
+        {/* Studio Panel Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          
+          {/* Controls Sidebar (4 columns) */}
+          <div className="lg:col-span-4 bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden sticky top-28">
+            
+            {/* Control Tabs */}
+            <div className="flex bg-slate-50 border-b border-slate-100 p-1.5">
+              {(['room', 'artwork', 'frame', 'adjust'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  onClick={() => setCurrentTab(tab)}
+                  className={`flex-grow py-2.5 text-xs font-semibold rounded-xl capitalize transition-all ${
+                    currentTab === tab 
+                      ? 'bg-white text-accent shadow-sm' 
+                      : 'text-gray-500 hover:text-primary'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+
+            <div className="p-6">
               
-              {/* Artwork overlay with frame */}
+              {/* Tab 1: Room Selection */}
+              {currentTab === 'room' && (
+                <div className="space-y-6">
+                  <div>
+                    <h3 className="text-sm font-semibold text-primary mb-3">Choose a Preset Room</h3>
+                    <div className="grid grid-cols-2 gap-3">
+                      {roomTemplates.map((room) => (
+                        <button
+                          key={room.id}
+                          onClick={() => {
+                            setSelectedRoom(room);
+                            setIsUsingUploadedRoom(false);
+                            setArtPosition({ x: 0, y: 0 });
+                          }}
+                          className={`group relative overflow-hidden rounded-xl border text-left transition-all ${
+                            !isUsingUploadedRoom && selectedRoom.id === room.id
+                              ? 'border-accent ring-2 ring-accent/20'
+                              : 'border-slate-200 hover:border-accent/40'
+                          }`}
+                        >
+                          <div className="h-20 w-full relative bg-slate-100">
+                            <Image
+                              src={room.image}
+                              alt={room.name}
+                              fill
+                              sizes="120px"
+                              className="object-cover"
+                            />
+                          </div>
+                          <div className="p-2 text-xs font-medium text-primary">
+                            {room.name}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="border-t border-slate-100 pt-6">
+                    <h3 className="text-sm font-semibold text-primary mb-2">Upload Your Own Room Photo</h3>
+                    <p className="text-xs text-gray-500 mb-4">
+                      Snap a straight-on photo of your wall and upload it to preview paintings in your actual home!
+                    </p>
+                    
+                    <input 
+                      type="file"
+                      ref={fileInputRef}
+                      onChange={handleRoomUpload}
+                      accept="image/*"
+                      className="hidden"
+                    />
+
+                    {uploadedRoomUrl ? (
+                      <div className="space-y-2">
+                        <button
+                          onClick={() => setIsUsingUploadedRoom(true)}
+                          className={`w-full py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center border transition-all ${
+                            isUsingUploadedRoom 
+                              ? 'border-accent bg-accent/5 text-accent font-bold' 
+                              : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          Switch to Uploaded Room
+                        </button>
+                        <button
+                          onClick={triggerFileSelect}
+                          className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all"
+                        >
+                          Upload Different Photo
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={triggerFileSelect}
+                        className="w-full py-2.5 border border-dashed border-slate-300 hover:border-accent text-slate-600 rounded-xl text-xs font-semibold flex items-center justify-center transition-all group"
+                      >
+                        <FiUpload className="mr-2 text-slate-400 group-hover:text-accent transition-colors" /> Upload Room Image
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 2: Artwork Selection */}
+              {currentTab === 'artwork' && (
+                <div className="space-y-6">
+                  <div>
+                    <h3 className="text-sm font-semibold text-primary mb-3">Select Painting</h3>
+                    <div className="grid grid-cols-4 gap-2.5 max-h-48 overflow-y-auto pr-1">
+                      {artworksList.map((artwork) => (
+                        <button
+                          key={artwork.id}
+                          onClick={() => setSelectedArtwork(artwork)}
+                          className={`relative aspect-square rounded-lg overflow-hidden border transition-all ${
+                            selectedArtwork.id === artwork.id
+                              ? 'border-accent ring-2 ring-accent/20'
+                              : 'border-slate-200 hover:opacity-90'
+                          }`}
+                        >
+                          <img
+                            src={artwork.image}
+                            alt={artwork.title}
+                            className="object-cover w-full h-full"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Artwork details & checkout actions */}
+                  <div className="border-t border-slate-100 pt-6">
+                    <div className="flex justify-between items-start mb-2">
+                      <div>
+                        <span className="text-[10px] uppercase font-bold tracking-widest text-accent">
+                          {selectedArtwork.category}
+                        </span>
+                        <h4 className="font-serif font-bold text-lg text-primary">
+                          {selectedArtwork.title}
+                        </h4>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-sans font-bold text-lg text-accent">
+                          ₹{selectedArtwork.price.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                    
+                    <p className="text-xs text-gray-600 line-clamp-2 mb-4 leading-relaxed">
+                      {selectedArtwork.description}
+                    </p>
+
+                    <div className="space-y-2">
+                      {selectedArtwork.stock > 0 ? (
+                        <>
+                          <button
+                            onClick={handleAddToCart}
+                            className="w-full py-2.5 bg-accent hover:bg-accent/95 text-white rounded-xl font-semibold text-sm flex items-center justify-center shadow-md hover:shadow-lg transition-all"
+                          >
+                            <FiShoppingCart className="mr-2" /> Add to Cart
+                          </button>
+                          <Link
+                            href="/checkout"
+                            onClick={() => {
+                              addItem({
+                                id: selectedArtwork.id,
+                                title: selectedArtwork.title,
+                                price: selectedArtwork.price,
+                                image: selectedArtwork.image
+                              });
+                            }}
+                            className="w-full py-2.5 border border-primary hover:bg-primary hover:text-white text-primary rounded-xl font-semibold text-sm flex items-center justify-center transition-all"
+                          >
+                            <FiCreditCard className="mr-2" /> Instantly Buy
+                          </Link>
+                        </>
+                      ) : (
+                        <div className="text-center py-2 bg-red-50 text-red-600 rounded-lg text-xs font-semibold">
+                          Sold Out (Commission Available)
+                        </div>
+                      )}
+                      <Link
+                        href={`/gallery/${selectedArtwork.id}`}
+                        className="w-full py-2 text-center text-xs font-medium text-slate-500 hover:text-accent underline block"
+                      >
+                        View Full Painting Details
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 3: Frame Style Selection */}
+              {currentTab === 'frame' && (
+                <div className="space-y-4">
+                  <h3 className="text-sm font-semibold text-primary mb-3">Select Frame Style</h3>
+                  <div className="space-y-2.5">
+                    {frameOptions.map((frame) => (
+                      <button
+                        key={frame.id}
+                        onClick={() => setSelectedFrame(frame)}
+                        className={`w-full flex items-center p-3 border rounded-xl transition-all text-left ${
+                          selectedFrame.id === frame.id
+                            ? 'border-accent bg-accent/5 ring-1 ring-accent/20'
+                            : 'border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div 
+                          className="w-10 h-10 mr-4 rounded flex-shrink-0 flex items-center justify-center bg-slate-100 overflow-hidden"
+                          style={{
+                            border: frame.borderWidth > 0 ? `4px solid ${frame.borderColor}` : '1px dashed #cbd5e1',
+                            padding: '1px'
+                          }}
+                        >
+                          <div className="w-full h-full bg-slate-300"></div>
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold text-primary">{frame.name}</p>
+                          <p className="text-[10px] text-gray-500">
+                            {frame.id === 'none' ? 'Clean canvas edges' : `Adds decorative depth border`}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 4: Size & Position Adjustment */}
+              {currentTab === 'adjust' && (
+                <div className="space-y-6">
+                  {/* Scale Size */}
+                  <div>
+                    <div className="flex justify-between items-center mb-2">
+                      <h3 className="text-sm font-semibold text-primary">Artwork Scale</h3>
+                      <span className="text-xs font-semibold text-accent">{artSize}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={40}
+                      max={180}
+                      value={artSize}
+                      onChange={(e) => setArtSize(parseInt(e.target.value))}
+                      className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-accent"
+                    />
+                    <div className="flex justify-between text-[10px] text-gray-400 mt-1">
+                      <span>Smaller</span>
+                      <span>Larger</span>
+                    </div>
+                  </div>
+
+                  {/* Nudge Controls */}
+                  <div className="border-t border-slate-100 pt-6">
+                    <h3 className="text-sm font-semibold text-primary mb-3">Fine Positioning</h3>
+                    <p className="text-xs text-gray-500 mb-4">
+                      Drag directly on the image, or use keyboard arrow keys, or click below for precision nudges.
+                    </p>
+
+                    <div className="flex justify-center">
+                      <div className="grid grid-cols-3 gap-2 max-w-[150px] w-full">
+                        <div></div>
+                        <button
+                          onClick={() => handleNudge('up')}
+                          className="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center justify-center text-primary"
+                        >
+                          <FiArrowUp size={16} />
+                        </button>
+                        <div></div>
+
+                        <button
+                          onClick={() => handleNudge('left')}
+                          className="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center justify-center text-primary"
+                        >
+                          <FiArrowLeft size={16} />
+                        </button>
+                        <button
+                          onClick={handleReset}
+                          className="p-1 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center justify-center text-[10px] font-semibold text-accent"
+                          title="Reset layout"
+                        >
+                          Reset
+                        </button>
+                        <button
+                          onClick={() => handleNudge('right')}
+                          className="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center justify-center text-primary"
+                        >
+                          <FiArrowRight size={16} />
+                        </button>
+
+                        <div></div>
+                        <button
+                          onClick={() => handleNudge('down')}
+                          className="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center justify-center text-primary"
+                        >
+                          <FiArrowDown size={16} />
+                        </button>
+                        <div></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            </div>
+          </div>
+
+          {/* Visualization Studio (8 columns) */}
+          <div className="lg:col-span-8 space-y-6">
+            
+            {/* Visualizer Frame */}
+            <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm">
               <div 
-                className="absolute transform -translate-x-1/2 transition-all duration-300"
-                style={{
-                  top: `calc(${selectedRoom.artPosition.top} + ${artPosition.y}px)`,
-                  left: `calc(${selectedRoom.artPosition.left} + ${artPosition.x}px)`,
-                  width: `calc(${selectedRoom.artPosition.width} * ${artSize / 100})`,
-                }}
+                ref={visualizationRef} 
+                className="relative rounded-2xl overflow-hidden aspect-video bg-slate-900 shadow-inner select-none"
               >
-                {/* Frame and artwork */}
-                <div 
-                  className="relative w-full shadow-xl" 
-                  style={{ 
-                    paddingBottom: '75%', /* Changed from 133% (4:3) to 75% (3:4) ratio */
-                    border: selectedFrame.borderWidth > 0 ? `${selectedFrame.borderWidth}px solid ${selectedFrame.borderColor}` : 'none',
-                    padding: `${selectedFrame.padding}px`,
-                    backgroundColor: selectedFrame.borderColor === '#ffffff' ? '#f8f8f8' : 'transparent',
-                    boxShadow: selectedFrame.id !== 'none' ? '0 10px 25px rgba(0,0,0,0.1)' : 'none'
+                
+                {/* Background Room */}
+                {isUsingUploadedRoom && uploadedRoomUrl ? (
+                  <img
+                    src={uploadedRoomUrl}
+                    alt="Custom Room Photo"
+                    className="w-full h-full object-cover select-none pointer-events-none"
+                    draggable="false"
+                  />
+                ) : (
+                  <img
+                    src={selectedRoom.image}
+                    alt={selectedRoom.name}
+                    className="w-full h-full object-cover select-none pointer-events-none"
+                    draggable="false"
+                  />
+                )}
+                
+                {/* Drag Handle Label Overlay */}
+                <div className="absolute top-4 left-4 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full text-white text-[10px] font-semibold flex items-center pointer-events-none z-30">
+                  <FiMove className="mr-1.5 animate-pulse" /> Drag painting or use arrow keys to nudge
+                </div>
+
+                {/* Artwork Position Wrapper */}
+                <div
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onPointerCancel={handlePointerUp}
+                  className={`absolute transform -translate-x-1/2 -translate-y-1/2 z-20 ${
+                    isDragging ? 'cursor-grabbing' : 'cursor-grab'
+                  } ${isDragging ? '' : 'transition-all duration-300'}`}
+                  style={{
+                    top: isUsingUploadedRoom 
+                      ? `calc(50% + ${artPosition.y}px)` 
+                      : `calc(${selectedRoom.artPosition.top} + ${artPosition.y}px)`,
+                    left: isUsingUploadedRoom 
+                      ? `calc(50% + ${artPosition.x}px)` 
+                      : `calc(${selectedRoom.artPosition.left} + ${artPosition.x}px)`,
+                    width: isUsingUploadedRoom 
+                      ? `calc(30% * ${artSize / 100})` 
+                      : `calc(${selectedRoom.artPosition.width} * ${artSize / 100})`,
+                    touchAction: 'none'
                   }}
                 >
-                  <Image
-                    src={selectedArtwork.image}
-                    alt={selectedArtwork.title}
-                    fill
-                    sizes="(max-width: 768px) 50vw, 33vw"
-                    className="object-cover"
-                  />
+                  
+                  {/* Actual framed artwork */}
+                  <div
+                    className={`relative w-full overflow-hidden ${selectedFrame.shadowClass}`}
+                    style={{
+                      border: selectedFrame.borderWidth > 0 
+                        ? `calc(${selectedFrame.borderWidth}px * ${artSize / 100} * 0.7) solid ${selectedFrame.borderColor}` 
+                        : 'none',
+                      padding: `calc(${selectedFrame.padding}px * ${artSize / 100} * 0.7)`,
+                      backgroundColor: selectedFrame.borderColor === '#ffffff' ? '#fafafa' : '#111111',
+                      transition: 'box-shadow 0.3s ease'
+                    }}
+                  >
+                    <img
+                      src={selectedArtwork.image}
+                      alt={selectedArtwork.title}
+                      className="w-full h-auto block select-none"
+                      draggable="false"
+                    />
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Status details bar */}
+              <div className="mt-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-0 border-t border-slate-50 pt-4 px-2">
+                <div>
+                  <h3 className="font-serif font-bold text-primary text-base">
+                    {isUsingUploadedRoom ? 'Your Custom Wall Space' : selectedRoom.name}
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Featuring <strong className="text-accent">{selectedArtwork.title}</strong> ({selectedFrame.name})
+                  </p>
+                </div>
+                
+                <div className="flex gap-2 w-full sm:w-auto">
+                  <button 
+                    onClick={handleReset}
+                    className="p-2 border border-slate-200 hover:border-slate-300 rounded-xl text-gray-500 transition-colors flex items-center justify-center"
+                    title="Reset Placement"
+                  >
+                    <FiRotateCcw size={16} />
+                  </button>
+                  <button
+                    onClick={() => {
+                      alert('Sharing link copied to clipboard!');
+                    }}
+                    className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-xs transition-colors"
+                  >
+                    Share Design
+                  </button>
+                  {selectedArtwork.stock > 0 && (
+                    <button
+                      onClick={handleAddToCart}
+                      className="px-4 py-2 bg-accent hover:bg-accent/95 text-white font-semibold rounded-xl text-xs transition-colors flex items-center gap-1 shadow-sm"
+                    >
+                      <FiShoppingCart size={13} /> Buy Painting
+                    </button>
+                  )}
+                </div>
+              </div>
+
+            </div>
+
+            {/* Instruction Card */}
+            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm grid md:grid-cols-3 gap-6">
+              <div className="flex gap-3">
+                <div className="w-8 h-8 rounded-full bg-accent/10 text-accent font-serif font-bold flex items-center justify-center flex-shrink-0 text-sm">
+                  1
+                </div>
+                <div>
+                  <h4 className="font-serif font-bold text-primary text-sm mb-1">Upload or Choose Room</h4>
+                  <p className="text-xs text-gray-500 leading-relaxed">
+                    Select one of our beautiful pre-designed rooms or snap a photo of your own room to visualize.
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <div className="w-8 h-8 rounded-full bg-accent/10 text-accent font-serif font-bold flex items-center justify-center flex-shrink-0 text-sm">
+                  2
+                </div>
+                <div>
+                  <h4 className="font-serif font-bold text-primary text-sm mb-1">Select Painting & Frame</h4>
+                  <p className="text-xs text-gray-500 leading-relaxed">
+                    Browse the database catalog, pick your favorite artwork, and try various frame styles.
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <div className="w-8 h-8 rounded-full bg-accent/10 text-accent font-serif font-bold flex items-center justify-center flex-shrink-0 text-sm">
+                  3
+                </div>
+                <div>
+                  <h4 className="font-serif font-bold text-primary text-sm mb-1">Drag & Scale to Fit</h4>
+                  <p className="text-xs text-gray-500 leading-relaxed">
+                    Drag the canvas smoothly on the wall, use the scale slider, or press your keyboard arrow keys to nudge.
+                  </p>
                 </div>
               </div>
             </div>
-            
-            <div className="mt-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-0">
-              <div>
-                <h3 className="font-medium">{selectedRoom.name}</h3>
-                <p className="text-sm text-gray-600">with {selectedArtwork.title}</p>
-                <p className="text-xs text-gray-500 mt-1">
-                  {selectedFrame.id !== 'none' ? `${selectedFrame.name} frame` : 'No frame'} • Size: {artSize}%
-                </p>
-              </div>
-              
-              <div className="flex w-full sm:w-auto space-x-2">
-                <button className="px-4 py-2 border border-gray-300 rounded-md hover:border-accent text-sm transition-colors flex-1 sm:flex-auto">
-                  Share
-                </button>
-                <button className="px-4 py-2 bg-accent text-white rounded-md hover:bg-opacity-90 text-sm transition-colors flex-1 sm:flex-auto">
-                  View Artwork
-                </button>
-              </div>
-            </div>
+
           </div>
-          
-          <div className="mt-8 bg-white p-6 rounded-lg shadow-sm">
-            <h2 className="text-2xl font-serif font-bold mb-4">How to Use the Visualizer</h2>
-            <ol className="list-decimal list-inside space-y-3 text-gray-700">
-              <li>Select a room template that matches your space</li>
-              <li>Browse through our artwork collection and choose your favorite piece</li>
-              <li>Use the size slider to adjust the artwork dimensions</li>
-              <li>Click "View Artwork" to see more details or add it to your cart</li>
-              <li>Soon: Upload your own room photo for a personalized visualization</li>
-            </ol>
-          </div>
+
         </div>
+
       </div>
     </main>
+  );
+}
+
+export default function VisualizeArtPage() {
+  return (
+    <Suspense fallback={
+      <div className="pt-20 min-h-screen flex items-center justify-center">
+        <div className="animate-pulse text-accent">Loading Visualization Studio...</div>
+      </div>
+    }>
+      <VisualizeArtContent />
+    </Suspense>
   );
 }

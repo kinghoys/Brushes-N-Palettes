@@ -170,8 +170,8 @@ export default function Header() {
               About
             </Link>
             <Link 
-              href="/visualize" 
-              className={`hover:text-accent transition-colors ${pathname === '/visualize' ? 'text-accent' : ''}`}
+              href="/visualize-art" 
+              className={`hover:text-accent transition-colors ${pathname === '/visualize-art' ? 'text-accent' : ''}`}
             >
               Visualize Art
             </Link>

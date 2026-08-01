@@ -52,7 +52,7 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/visualize" className="hover:text-accent transition-colors">
+                <Link href="/visualize-art" className="hover:text-accent transition-colors">
                   Visualize Art
                 </Link>
               </li>

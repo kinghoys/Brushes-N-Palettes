@@ -421,7 +421,7 @@ export default function ArtworkDetailPage() {
                 <div className="text-center mb-6">
                   <p className="mb-4">Upload a photo of your room to see how this artwork will look in your space.</p>
                   <Link 
-                    href={`/visualize?artwork=${artwork.id}`}
+                    href={`/visualize-art?artwork=${artwork.id}`}
                     className="btn-primary"
                     onClick={() => setVisualizeOpen(false)}
                   >
