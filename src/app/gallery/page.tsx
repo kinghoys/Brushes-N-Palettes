@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { FiFilter, FiX, FiChevronDown, FiGrid, FiList } from 'react-icons/fi';
@@ -8,7 +9,7 @@ import { productService, Product } from '@/src/supabase/services/productService'
 import { useCart } from '@/context/CartContext';
 import WishlistButton from '@/components/common/WishlistButton';
 
-export default function GalleryPage() {
+function GalleryContent() {
   const [products, setProducts] = useState<Product[]>([]);
   const { addItem } = useCart();
   const [loading, setLoading] = useState(true);
@@ -21,19 +22,36 @@ export default function GalleryPage() {
     availability: 'all',
   });
 
+  const searchParams = useSearchParams();
+  const collectionParam = searchParams.get('collection');
+
   useEffect(() => {
-    const fetchProducts = async () => {
+    const fetchProductsAndCatalogs = async () => {
       try {
-        const data = await productService.getProducts();
-        setProducts(data);
+        const [productsData, catalogsData] = await Promise.all([
+          productService.getProducts(),
+          productService.getCatalogs()
+        ]);
+        setProducts(productsData);
+
+        // If collection filter is passed in URL, pre-select the category
+        if (collectionParam) {
+          const selectedCatalog = catalogsData.find(c => c.id === collectionParam);
+          if (selectedCatalog) {
+            setFilters(prev => ({
+              ...prev,
+              categories: [selectedCatalog.name]
+            }));
+          }
+        }
       } catch (err) {
         console.error('Error fetching products:', err);
       } finally {
         setLoading(false);
       }
     };
-    fetchProducts();
-  }, []);
+    fetchProductsAndCatalogs();
+  }, [collectionParam]);
 
   const galleryItems = products.map(item => ({
     id: item.id,
@@ -573,5 +591,20 @@ export default function GalleryPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+export default function GalleryPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-accent mx-auto mb-4"></div>
+          <p className="text-gray-500">Loading gallery...</p>
+        </div>
+      </div>
+    }>
+      <GalleryContent />
+    </Suspense>
   );
 }
