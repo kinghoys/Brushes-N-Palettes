@@ -51,7 +51,7 @@ export default function Home() {
   return (
     <main className="min-h-screen bg-slate-50">
       {/* Hero Section */}
-      <section className="relative h-screen w-full">
+      <section className="relative min-h-screen lg:h-screen w-full flex items-center py-28 lg:py-0">
         <div className="absolute inset-0 z-0">
           <div className="w-full h-full relative">
             {/* Hero image overlay */}
@@ -61,15 +61,11 @@ export default function Home() {
                 images={[
                   {
                     src: "/images/new-hero.jpg",
-                    alt: "Brushes and Palettes - Featured Artwork",
-                    width: 612,
-                    height: 612
+                    alt: "Brushes and Palettes - Featured Artwork"
                   },
                   {
                     src: "/images/hero.png",
-                    alt: "Brushes and Palettes - Original Paintings",
-                    width: 2852,
-                    height: 870
+                    alt: "Brushes and Palettes - Original Paintings"
                   }
                 ]}
                 interval={7000}
@@ -78,7 +74,7 @@ export default function Home() {
           </div>
         </div>
         
-        <div className="container-custom relative z-20 h-full flex flex-col justify-center">
+        <div className="container-custom relative z-20 w-full">
           <div className="max-w-3xl text-white">
             <span className="text-accent font-serif tracking-widest text-sm uppercase block mb-3 animate-fade-in">
               Brushes & Palettes
@@ -90,10 +86,10 @@ export default function Home() {
               Bold, expressive original paintings that transform spaces and evoke powerful emotions.
             </p>
             <div className="flex flex-col sm:flex-row gap-4">
-              <Link href="/gallery" className="btn-primary text-sm font-bold py-3 px-8 transition-transform hover:-translate-y-0.5 duration-300">
+              <Link href="/gallery" className="btn-primary text-sm font-bold py-3 px-8 transition-transform hover:-translate-y-0.5 duration-300 text-center w-full sm:w-auto block">
                 SHOP THE GALLERY
               </Link>
-              <Link href="/custom" className="btn-secondary text-sm py-3 px-8 transition-transform hover:-translate-y-0.5 duration-300">
+              <Link href="/custom" className="btn-secondary text-sm py-3 px-8 transition-transform hover:-translate-y-0.5 duration-300 text-center w-full sm:w-auto block">
                 COMMISSION ARTWORK
               </Link>
             </div>
@@ -163,7 +159,7 @@ export default function Home() {
                 </Link>
               </div>
             </div>
-            <div className="relative h-[480px] rounded-3xl overflow-hidden shadow-md border border-slate-100">
+            <div className="relative h-[320px] md:h-[480px] rounded-3xl overflow-hidden shadow-md border border-slate-100">
               <Image
                 src="https://qzsbipsgrmbliffxhqqt.supabase.co/storage/v1/object/public/site-media/catalog/forest-path.jpeg" 
                 alt="Golden Forest Path painting by Brushes and Palettes"
@@ -188,7 +184,7 @@ export default function Home() {
           </div>
           
           <div className="max-w-5xl mx-auto relative rounded-3xl overflow-hidden shadow-lg border border-slate-100 bg-slate-50 p-4">
-            <div className="relative h-[420px] rounded-2xl overflow-hidden">
+            <div className="relative h-[300px] md:h-[420px] rounded-2xl overflow-hidden">
               <div className="absolute inset-0 bg-black/10 z-10" />
               <Image
                 src="https://qzsbipsgrmbliffxhqqt.supabase.co/storage/v1/object/public/site-media/catalog/abstract-splash.jpeg"

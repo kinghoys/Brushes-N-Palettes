@@ -83,14 +83,15 @@ export default function Header() {
           </Link>
         </nav>
 
-        {/* Right Icons */}
-        <div className="hidden md:flex items-center space-x-4">
+        {/* Right Actions */}
+        <div className="flex items-center space-x-2 sm:space-x-4">
           <button 
             aria-label="Search" 
             className="p-2 hover:text-accent transition-colors"
           >
             <FiSearch size={20} />
           </button>
+          
           <button 
             onClick={openCart}
             className="p-2 hover:text-accent transition-colors relative"
@@ -98,58 +99,62 @@ export default function Header() {
           >
             <FiShoppingCart size={20} />
             {itemCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-accent text-white text-xs rounded-full h-4 w-4 flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 bg-accent text-white text-[10px] md:text-xs rounded-full h-4 w-4 flex items-center justify-center font-bold">
                 {itemCount}
               </span>
             )}
           </button>
-          {user ? (
-            <div className="flex items-center space-x-4 ml-2">
-              {isAdmin && (
-                <Link 
-                  href="/admin" 
-                  className="text-xs font-bold text-accent hover:text-primary transition-colors uppercase tracking-wider"
-                >
-                  Admin Panel
-                </Link>
-              )}
-              <Link 
-                href="/profile" 
-                className="text-xs text-primary hover:text-accent font-medium truncate max-w-[120px] transition-colors"
-                title="Go to profile"
-              >
-                {user.email}
-              </Link>
-              <button 
-                onClick={() => logout()}
-                className="bg-primary text-white text-xs px-3 py-1.5 rounded hover:bg-accent transition-colors"
-              >
-                Logout
-              </button>
-            </div>
-          ) : (
-            <Link 
-              href="/auth" 
-              className="bg-accent text-white text-xs px-4 py-1.5 rounded hover:bg-primary transition-colors ml-2 font-medium"
-            >
-              Sign In
-            </Link>
-          )}
-        </div>
 
-        {/* Mobile Menu Button */}
-        <button 
-          className="md:hidden p-2"
-          onClick={() => setIsMenuOpen(!isMenuOpen)}
-          aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
-        >
-          {isMenuOpen ? <FiX size={24} /> : <FiMenu size={24} />}
-        </button>
+          {/* Desktop User Account Actions */}
+          <div className="hidden lg:flex items-center space-x-4">
+            {user ? (
+              <div className="flex items-center space-x-4 ml-2">
+                {isAdmin && (
+                  <Link 
+                    href="/admin" 
+                    className="text-xs font-bold text-accent hover:text-primary transition-colors uppercase tracking-wider"
+                  >
+                    Admin Panel
+                  </Link>
+                )}
+                <Link 
+                  href="/profile" 
+                  className="text-xs text-primary hover:text-accent font-medium truncate max-w-[120px] transition-colors"
+                  title="Go to profile"
+                >
+                  {user.email}
+                </Link>
+                <button 
+                  onClick={() => logout()}
+                  className="bg-primary text-white text-xs px-3 py-1.5 rounded hover:bg-accent transition-colors"
+                >
+                  Logout
+                </button>
+              </div>
+            ) : (
+              <Link 
+                href="/auth" 
+                className="bg-accent text-white text-xs px-4 py-1.5 rounded hover:bg-primary transition-colors ml-2 font-medium"
+              >
+                Sign In
+              </Link>
+            )}
+          </div>
+
+          {/* Mobile/Tablet Menu Button */}
+          <button 
+            className="lg:hidden p-2"
+            onClick={() => setIsMenuOpen(!isMenuOpen)}
+            aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
+          >
+            {isMenuOpen ? <FiX size={24} /> : <FiMenu size={24} />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Menu */}
       {isMenuOpen && (
-        <div className="md:hidden absolute top-full left-0 right-0 bg-white shadow-md">
+        <div className="lg:hidden absolute top-full left-0 right-0 bg-white shadow-md">
           <nav className="container-custom py-6 flex flex-col space-y-4">
             <Link 
               href="/gallery" 

@@ -6,8 +6,6 @@ import Image from 'next/image';
 interface SlideImage {
   src: string;
   alt: string;
-  width: number;
-  height: number;
 }
 
 interface HeroSliderProps {
@@ -51,9 +49,9 @@ export default function HeroSlider({ images, interval = 5000 }: HeroSliderProps)
         <Image
           src={images[activeIndex].src}
           alt={images[activeIndex].alt}
-          width={images[activeIndex].width}
-          height={images[activeIndex].height}
+          fill
           priority
+          sizes="100vw"
           className="object-cover w-full h-full"
         />
       </div>
@@ -66,8 +64,8 @@ export default function HeroSlider({ images, interval = 5000 }: HeroSliderProps)
           <Image
             src={images[nextIndex].src}
             alt={images[nextIndex].alt}
-            width={images[nextIndex].width}
-            height={images[nextIndex].height}
+            fill
+            sizes="100vw"
             className="object-cover w-full h-full"
           />
         </div>
